@@ -39,6 +39,8 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.accounts",
     "apps.restaurants",
+    "apps.menu",
+    "apps.tables",
 ]
 
 MIDDLEWARE = [

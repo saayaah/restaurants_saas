@@ -231,3 +231,38 @@ class StaffAccountTests(APITestCase):
         membership = RestaurantMembership.objects.get(user=staff)
         self.assertEqual(membership.role, RestaurantMembership.Role.KITCHEN)
         self.assertEqual(membership.restaurant, self.restaurant)
+
+
+class RestaurantSettingsTests(APITestCase):
+    def setUp(self):
+        self.owner, self.restaurant = make_restaurant("Settings Cafe", Restaurant.Status.PENDING_APPROVAL, OWNER_A_PHONE)
+        self.client.force_authenticate(self.owner)
+
+    def test_owner_can_update_profile_while_pending(self):
+        response = self.client.patch(
+            "/api/v1/restaurant/profile/", {"description": "Family restaurant"}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.restaurant.refresh_from_db()
+        self.assertEqual(self.restaurant.description, "Family restaurant")
+
+    def test_settings_store_chosen_modes_without_duplicates(self):
+        response = self.client.patch(
+            "/api/v1/restaurant/settings/",
+            {"enabled_modes": ["dine_in", "self_service", "dine_in"], "bill_request_enabled": True},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.restaurant.refresh_from_db()
+        self.assertEqual(self.restaurant.enabled_modes, ["dine_in", "self_service"])
+        self.assertTrue(self.restaurant.bill_request_enabled)
+
+    def test_unknown_mode_is_refused(self):
+        response = self.client.patch(
+            "/api/v1/restaurant/settings/", {"enabled_modes": ["takeaway"]}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_owner_settings_change_is_audited(self):
+        self.client.patch("/api/v1/restaurant/settings/", {"bill_request_enabled": True}, format="json")
+        self.assertTrue(AuditLog.objects.filter(action="RESTAURANT_SETTINGS_UPDATED").exists())

@@ -2,6 +2,8 @@ from django.urls import path
 
 from .views import (
     AdminOwnerPhoneView,
+    RestaurantProfileView,
+    RestaurantSettingsView,
     AdminRegistrationDetailView,
     AdminRegistrationListView,
     AdminRestaurantStatusView,
@@ -13,6 +15,8 @@ from .views import (
 )
 
 urlpatterns = [
+    path("restaurant/profile/", RestaurantProfileView.as_view(), name="restaurant-profile"),
+    path("restaurant/settings/", RestaurantSettingsView.as_view(), name="restaurant-settings"),
     path("restaurant/registration-status/", RegistrationStatusView.as_view(), name="registration-status"),
     path("restaurant/staff/", StaffView.as_view(), name="staff"),
     path("support-requests/", SupportRequestView.as_view(), name="support-requests"),

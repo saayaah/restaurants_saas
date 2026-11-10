@@ -8,6 +8,9 @@ import StaffActivatePage from "../pages/auth/StaffActivatePage";
 import MenuPage from "../pages/customer/MenuPage";
 import OwnerDashboardPage from "../pages/restaurant/OwnerDashboardPage";
 import StaffPage from "../pages/restaurant/StaffPage";
+import SettingsPage from "../pages/restaurant/SettingsPage";
+import OwnerMenuPage from "../pages/restaurant/OwnerMenuPage";
+import TablesPage from "../pages/restaurant/TablesPage";
 import KitchenPage from "../pages/kitchen/KitchenPage";
 import AdminDashboardPage from "../pages/admin/AdminDashboardPage";
 import RegistrationsPage from "../pages/admin/RegistrationsPage";
@@ -19,6 +22,9 @@ import RequireAuth, { isAdmin, isKitchen, isOwner } from "./RequireAuth";
 
 const ownerNav = [
   { to: "/owner", label: "Overview" },
+  { to: "/owner/settings", label: "Profile & settings" },
+  { to: "/owner/menu", label: "Menu" },
+  { to: "/owner/tables", label: "Tables & QR" },
   { to: "/owner/staff", label: "Kitchen staff" },
 ];
 
@@ -58,6 +64,9 @@ export default function App() {
       <Route path="/r/:token" element={<MenuPage />} />
 
       <Route path="/owner" element={ownerPage(<OwnerDashboardPage />)} />
+      <Route path="/owner/settings" element={ownerPage(<SettingsPage />)} />
+      <Route path="/owner/menu" element={ownerPage(<OwnerMenuPage />)} />
+      <Route path="/owner/tables" element={ownerPage(<TablesPage />)} />
       <Route path="/owner/staff" element={ownerPage(<StaffPage />)} />
 
       <Route

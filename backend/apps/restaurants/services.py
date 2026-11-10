@@ -213,3 +213,55 @@ def decide_reconsideration(*, request_id, actor, decision, reason, to_status=Non
             reason=reason,
         )
     return request
+
+
+def update_profile(*, restaurant, actor, changes):
+    with transaction.atomic():
+        locked = Restaurant.objects.select_for_update().get(pk=restaurant.pk)
+        before = {"name": locked.name, "description": locked.description}
+        if "name" in changes:
+            locked.name = changes["name"].strip()
+        if "description" in changes:
+            locked.description = changes["description"].strip()
+        locked.save(update_fields=["name", "description", "updated_at"])
+        audit.record(
+            action="RESTAURANT_PROFILE_UPDATED",
+            entity_type="restaurant",
+            entity_id=locked.id,
+            actor=actor,
+            restaurant_id=locked.id,
+            before=before,
+            after={"name": locked.name, "description": locked.description},
+        )
+    return locked
+
+
+def update_settings(*, restaurant, actor, changes):
+    with transaction.atomic():
+        locked = Restaurant.objects.select_for_update().get(pk=restaurant.pk)
+        before = {
+            "enabled_modes": locked.enabled_modes,
+            "accepts_orders": locked.accepts_orders,
+            "bill_request_enabled": locked.bill_request_enabled,
+        }
+        if "enabled_modes" in changes:
+            locked.enabled_modes = changes["enabled_modes"]
+        if "accepts_orders" in changes:
+            locked.accepts_orders = changes["accepts_orders"]
+        if "bill_request_enabled" in changes:
+            locked.bill_request_enabled = changes["bill_request_enabled"]
+        locked.save(update_fields=["enabled_modes", "accepts_orders", "bill_request_enabled", "updated_at"])
+        audit.record(
+            action="RESTAURANT_SETTINGS_UPDATED",
+            entity_type="restaurant",
+            entity_id=locked.id,
+            actor=actor,
+            restaurant_id=locked.id,
+            before=before,
+            after={
+                "enabled_modes": locked.enabled_modes,
+                "accepts_orders": locked.accepts_orders,
+                "bill_request_enabled": locked.bill_request_enabled,
+            },
+        )
+    return locked

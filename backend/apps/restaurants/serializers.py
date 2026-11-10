@@ -2,6 +2,8 @@ from rest_framework import serializers
 
 from apps.accounts.serializers import PhoneField
 
+MODE_CHOICES = ["dine_in", "self_service", "delivery"]
+
 
 class StaffCreateSerializer(serializers.Serializer):
     phone = PhoneField()
@@ -23,3 +25,20 @@ class SupportDecisionSerializer(serializers.Serializer):
     to_status = serializers.ChoiceField(
         choices=["PENDING_APPROVAL", "ACTIVE"], required=False, allow_null=True, default=None
     )
+
+
+class ProfileSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120, required=False)
+    description = serializers.CharField(max_length=2000, required=False, allow_blank=True)
+
+
+class SettingsSerializer(serializers.Serializer):
+    enabled_modes = serializers.ListField(
+        child=serializers.ChoiceField(choices=MODE_CHOICES), required=False, allow_empty=True
+    )
+    accepts_orders = serializers.BooleanField(required=False)
+    bill_request_enabled = serializers.BooleanField(required=False)
+
+    def validate_enabled_modes(self, value):
+        # Remove duplicates but keep the order the owner chose.
+        return list(dict.fromkeys(value))

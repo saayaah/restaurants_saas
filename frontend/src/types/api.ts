@@ -77,3 +77,66 @@ export interface AdminSupportItem {
   decision: string;
   created_at: string;
 }
+
+export interface RestaurantProfile {
+  id: string;
+  name: string;
+  description: string;
+  status: RestaurantStatus;
+}
+
+export interface RestaurantSettings {
+  enabled_modes: string[];
+  accepts_orders: boolean;
+  bill_request_enabled: boolean;
+}
+
+export interface MenuCategory {
+  id: string;
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface ModifierOptionItem {
+  id: string;
+  name: string;
+  extra_price: string;
+  is_available: boolean;
+  is_active: boolean;
+}
+
+export interface ModifierGroupItem {
+  id: string;
+  name: string;
+  min_select: number;
+  max_select: number;
+  is_required: boolean;
+  is_active: boolean;
+  options: ModifierOptionItem[];
+}
+
+export interface MenuItemRecord {
+  id: string;
+  category_id: string;
+  category_name: string;
+  name: string;
+  description: string;
+  price: string;
+  is_available: boolean;
+  is_active: boolean;
+  sort_order: number;
+  modifier_groups: ModifierGroupItem[];
+}
+
+export interface TableRecord {
+  id: string;
+  number: string;
+  is_active: boolean;
+}
+
+export interface QRInfo {
+  token: string;
+  path: string;
+  created_at: string;
+}

@@ -11,8 +11,11 @@ from apps.core.views import ServiceAwareAPIView
 from . import services
 from .models import Restaurant, RestaurantMembership, RestaurantStatusHistory, SupportRequest
 from .permissions import IsPlatformAdmin, IsRestaurantOwner
+from .base import OwnerAPIView
 from .serializers import (
+    ProfileSerializer,
     ReconsiderationSerializer,
+    SettingsSerializer,
     StaffCreateSerializer,
     StatusReasonSerializer,
     SupportDecisionSerializer,
@@ -50,6 +53,51 @@ def _registration_summary(restaurant):
 
 
 # ---------- Owner ----------
+
+
+def _profile(restaurant):
+    return {
+        "id": str(restaurant.id),
+        "name": restaurant.name,
+        "description": restaurant.description,
+        "status": restaurant.status,
+    }
+
+
+def _settings(restaurant):
+    return {
+        "enabled_modes": restaurant.enabled_modes,
+        "accepts_orders": restaurant.accepts_orders,
+        "bill_request_enabled": restaurant.bill_request_enabled,
+    }
+
+
+class RestaurantProfileView(OwnerAPIView):
+    """Restaurant name and description. Allowed in any status, so setup can happen before approval."""
+
+    def get(self, request):
+        return Response(_profile(self.restaurant))
+
+    def patch(self, request):
+        data = ProfileSerializer(data=request.data, partial=True)
+        data.is_valid(raise_exception=True)
+        restaurant = services.update_profile(
+            restaurant=self.restaurant, actor=request.user, changes=data.validated_data
+        )
+        return Response(_profile(restaurant))
+
+
+class RestaurantSettingsView(OwnerAPIView):
+    def get(self, request):
+        return Response(_settings(self.restaurant))
+
+    def patch(self, request):
+        data = SettingsSerializer(data=request.data, partial=True)
+        data.is_valid(raise_exception=True)
+        restaurant = services.update_settings(
+            restaurant=self.restaurant, actor=request.user, changes=data.validated_data
+        )
+        return Response(_settings(restaurant))
 
 
 class RegistrationStatusView(ServiceAwareAPIView):
