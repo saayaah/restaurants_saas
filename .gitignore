@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+# Environment and secrets
+.env
+.env.*
+!.env.example
+# Node
+node_modules/
+frontend/dist/
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
