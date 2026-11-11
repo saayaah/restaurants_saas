@@ -30,3 +30,22 @@ class IsRestaurantOwner(BasePermission):
             return False
         request.membership = membership
         return True
+
+
+class IsRestaurantStaff(BasePermission):
+    """Owner or kitchen staff with an active membership. Sets request.membership."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not (user and user.is_authenticated):
+            return False
+        membership = (
+            RestaurantMembership.objects.select_related("restaurant")
+            .filter(user=user, is_active=True,
+                    role__in=[RestaurantMembership.Role.OWNER, RestaurantMembership.Role.KITCHEN])
+            .first()
+        )
+        if membership is None:
+            return False
+        request.membership = membership
+        return True

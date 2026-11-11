@@ -76,3 +76,11 @@ Next task: Git commit of Phase 1, then Phase 2 when approved.
 | Frontend: cart with restore-first checkout, session page with all orders, owner guest sessions page, table occupancy and mark cleaned | WRITTEN, NOT BUILT |
 | Local database reset and new migrations (dining, customers, ordering, tables) | OWNER TO RUN |
 | Phase 5 (kitchen) and Phase 6 (bills, closing sessions) | NOT STARTED |
+
+## Phase 5: kitchen and live updates
+| Task | Status |
+|---|---|
+| Backend: status rules by role, history, kitchen and owner endpoints, WebSocket consumers (kitchen, session), tests | WRITTEN, NOT RUN |
+| Frontend: live kitchen screen with actions, socket feed with polling fallback, WebSocket proxy | WRITTEN, NOT BUILT |
+| Postgres-based channel layer for production (D-006) | OPEN, to choose and verify before go-live |
+| Live updates on guest session page | DEFERRED (polling for now) |

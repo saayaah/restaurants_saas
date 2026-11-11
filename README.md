@@ -3,7 +3,7 @@
 Multi-tenant SaaS for independent restaurants. Each physical restaurant location is one isolated tenant. Customers scan one shared QR code per restaurant, order from their phone, and pay at the counter. Restaurants manage their menu, tables, kitchen and bills from an owner dashboard. The platform earns ₹1 per completed order.
 
 ## Status
-Phase 1 (foundation) is complete on the owner's machine. Phases 1 to 3 are complete on the owner's machine. Phase 4 (customer ordering) is written and awaiting testing. See docs/PHASE4_NOTES.md. A session rework (one OTP per dining session, D-031) is planned in docs/SESSION_IMPLEMENTATION_PLAN.md and is awaiting approval.
+Phase 1 (foundation) is complete on the owner's machine. Phases 1 to 4 are working on the owner's machine. Phase 5 (kitchen screen and live updates) is written and awaiting testing. See docs/PHASE5_NOTES.md. A session rework (one OTP per dining session, D-031) is planned in docs/SESSION_IMPLEMENTATION_PLAN.md and is awaiting approval.
 
 ## Documents
 See docs/. Start with docs/DECISION_LOG.md and docs/DEVELOPMENT_ROADMAP.md.

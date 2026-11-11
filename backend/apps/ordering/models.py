@@ -81,6 +81,8 @@ class OrderStatusHistory(models.Model):
     to_status = models.CharField(max_length=12)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     actor_role = models.CharField(max_length=20, blank=True, default="SYSTEM")
+    # Required for rejection (D-022). Kept for administrative reference.
+    reason = models.TextField(blank=True, default="")
     changed_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

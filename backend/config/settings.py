@@ -30,6 +30,7 @@ DEBUG = env_bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 INSTALLED_APPS = [
+    "daphne",
     "django.contrib.contenttypes",
     "django.contrib.auth",
     "django.contrib.staticfiles",
@@ -44,6 +45,8 @@ INSTALLED_APPS = [
     "apps.dining",
     "apps.customers",
     "apps.ordering",
+    "channels",
+    "apps.realtime",
 ]
 
 MIDDLEWARE = [
@@ -134,3 +137,7 @@ if not DINING_IDENTITY_KEY:
 # Delivery backend. Production must set a real provider path (D-005).
 # Local development may use apps.accounts.delivery.ConsoleSender (DEBUG only).
 OTP_SENDER = os.environ.get("OTP_SENDER", "apps.accounts.delivery.DisabledSender")
+
+# Live updates (D-006). Development uses the in-memory layer, which works within one server process.
+# Production must use a Postgres-based channel layer, to be chosen and verified before go-live.
+CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}

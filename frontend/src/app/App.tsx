@@ -29,6 +29,7 @@ const ownerNav = [
   { to: "/owner/menu", label: "Menu" },
   { to: "/owner/tables", label: "Tables & QR" },
   { to: "/owner/sessions", label: "Guest sessions" },
+  { to: "/kitchen", label: "Kitchen screen" },
   { to: "/owner/staff", label: "Kitchen staff" },
 ];
 
@@ -79,7 +80,7 @@ export default function App() {
       <Route
         path="/kitchen"
         element={
-          <RequireAuth allow={isKitchen}>
+          <RequireAuth allow={(me) => isKitchen(me) || isOwner(me)}>
             <KitchenLayout>
               <KitchenPage />
             </KitchenLayout>
