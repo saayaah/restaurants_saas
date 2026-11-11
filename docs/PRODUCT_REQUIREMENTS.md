@@ -49,7 +49,7 @@ A multi-tenant SaaS where each restaurant location is an independent tenant. Cus
 ## 7. Registration and identity
 - Owners register with a phone number, which is verified by OTP.
 - A verified email is also required.
-- Customers verify a phone number for every order (D-014). The number is not stored after verification (D-013, proposed).
+- Customers verify a phone number once per dining session (D-014 as corrected, D-031). The raw number is not stored; a keyed HMAC is held in the session until it completes or expires (D-028).
 
 ## 8. Delivery (deferred)
 Address and location form only. Built after the dine-in MVP.
@@ -72,7 +72,7 @@ Online payments, customer accounts, order history, diner data storage, Docker, R
 - Commission: ₹1 per order that reaches COMPLETED, exactly one entry per completed order, enforced by the database (D-016).
 - Restaurants cannot delete orders or edit commission or history. Every change is audited with user and timestamp (D-019).
 - Super admin sees, per restaurant and platform-wide: total received, completed, rejected, in progress, commissionable orders, commission generated, paid and outstanding. Super admin has full read access to order, status and ledger history (D-020).
-- Phone OTP is required for every order. The phone number is not stored after verification (D-013, proposed).
+- Phone OTP is required once to establish or restore a dining session, not for every order (D-014 corrected, D-031).
 - Commission is calculated by the backend only.
 
 ## Deferred to V2
@@ -115,7 +115,7 @@ Cancellation, refunds, refund disputes and commission reversals. See docs/V2_BAC
 
 ## Owner phone and rejection policy (CONFIRMED for V1)
 - Owner phone number: stored permanently as the login identity. Used for password login, OTP recovery and secure changes. Unique among active accounts. Masked in all views except the owner's own profile. Never public.
-- Customer phone number: used only for OTP order confirmation and discarded after success (D-013).
+- Customer phone number: used for OTP verification. The raw number is discarded after success; a keyed HMAC is kept only inside the dining session (D-013, D-028).
 - Rejection is final in V1. The owner requests reconsideration from platform support. Only Super Admin can change a REJECTED registration. Rejection reason and decision time are recorded.
 
 
@@ -125,3 +125,13 @@ Cancellation, refunds, refund disputes and commission reversals. See docs/V2_BAC
 - Only Super Admin can change a REJECTED restaurant's status.
 - Super Admin can view a full owner phone number during registration review only. Every access is logged with administrator ID and timestamp.
 - Owner phone numbers are masked in listings, dashboards, support threads and exports, and never shown publicly.
+
+
+## Dining session rules (CONFIRMED 2026-11-10, D-026 to D-031)
+- One shared QR per restaurant. Customers enter their table number; the backend validates it.
+- One ACTIVE dining session per table. All orders during that session belong to it.
+- Phone OTP is required once to establish or restore a session. Later orders use the session token.
+- Sessions expire 24 hours after last activity, and are checked on every request.
+- Completion happens through the billing workflow (Phase 6). Cancelled sessions are not in V1.
+- Customers see only their own active session's orders. No history after the session ends.
+- Self-service ordering and sessions: OPEN (D-032).

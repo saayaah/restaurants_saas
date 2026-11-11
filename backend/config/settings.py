@@ -41,6 +41,9 @@ INSTALLED_APPS = [
     "apps.restaurants",
     "apps.menu",
     "apps.tables",
+    "apps.dining",
+    "apps.customers",
+    "apps.ordering",
 ]
 
 MIDDLEWARE = [
@@ -122,6 +125,12 @@ SIMPLE_JWT = {
 OTP_TTL_SECONDS = 300
 OTP_MAX_ATTEMPTS = 5
 OTP_RESEND_SECONDS = 60
+# Key for the guest identity HMAC used to recognise a returning guest (D-028, D-049).
+# Must be a long random secret, separate from DJANGO_SECRET_KEY. Never commit it.
+DINING_IDENTITY_KEY = os.environ.get("DINING_IDENTITY_KEY", "")
+if not DINING_IDENTITY_KEY:
+    raise ImproperlyConfigured("DINING_IDENTITY_KEY is not set. Add it to backend/.env (see .env.example).")
+
 # Delivery backend. Production must set a real provider path (D-005).
 # Local development may use apps.accounts.delivery.ConsoleSender (DEBUG only).
 OTP_SENDER = os.environ.get("OTP_SENDER", "apps.accounts.delivery.DisabledSender")

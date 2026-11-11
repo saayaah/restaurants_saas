@@ -1,4 +1,5 @@
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from rest_framework.response import Response
 
 from apps.core.errors import ServiceError
@@ -9,8 +10,36 @@ from .models import Table
 from .serializers import TableWriteSerializer
 
 
+def _occupied(table):
+    from apps.dining.models import DiningSession
+
+    return DiningSession.objects.filter(table=table, status=DiningSession.Status.ACTIVE).exists()
+
+
 def _table(table):
-    return {"id": str(table.id), "number": table.number, "is_active": table.is_active}
+    return {
+        "id": str(table.id),
+        "number": table.number,
+        "is_active": table.is_active,
+        "occupied": _occupied(table),
+        "cleaned_at": table.cleaned_at,
+    }
+
+
+class TableMarkCleanedView(OwnerAPIView):
+    """Owner confirms the table is cleaned. Refused while any guest's session is still ACTIVE (D-047)."""
+
+    def post(self, request, pk):
+        from apps.core import audit
+
+        table = get_for_restaurant(Table.objects.all(), self.restaurant, pk)
+        if _occupied(table):
+            raise ServiceError("TABLE_OCCUPIED", "Guests are still seated at this table. Their sessions must end first.", 409)
+        table.cleaned_at = timezone.now()
+        table.save(update_fields=["cleaned_at", "updated_at"])
+        audit.record(action="TABLE_MARKED_CLEANED", entity_type="table", entity_id=table.id,
+                     actor=request.user, restaurant_id=self.restaurant.id)
+        return Response(_table(table))
 
 
 class TableListCreateView(OwnerAPIView):

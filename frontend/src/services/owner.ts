@@ -1,5 +1,7 @@
 import { api } from "./api";
 import type {
+  OwnerSessionSummary,
+  SessionOrder,
   MenuCategory,
   MenuItemRecord,
   ModifierGroupItem,
@@ -72,6 +74,16 @@ export const ownerApi = {
   },
   async updateTable(id: string, body: Partial<{ number: string; is_active: boolean }>): Promise<TableRecord> {
     return (await api.patch<TableRecord>(`/restaurant/tables/${id}/`, body)).data;
+  },
+
+  async markTableCleaned(id: string): Promise<TableRecord> {
+    return (await api.post<TableRecord>(`/restaurant/tables/${id}/mark-cleaned/`, {})).data;
+  },
+  async sessions(status = "ACTIVE"): Promise<OwnerSessionSummary[]> {
+    return (await api.get<OwnerSessionSummary[]>("/restaurant/sessions/", { params: { status } })).data;
+  },
+  async sessionDetail(id: string): Promise<OwnerSessionSummary & { orders: SessionOrder[] }> {
+    return (await api.get(`/restaurant/sessions/${id}/`)).data;
   },
 
   async qr(): Promise<QRInfo> {

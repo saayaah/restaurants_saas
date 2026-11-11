@@ -11,7 +11,10 @@ class ServiceAwareAPIView(APIView):
 
     def handle_exception(self, exc):
         if isinstance(exc, ServiceError):
-            return Response({"error": {"code": exc.code, "message": exc.message}}, status=exc.status)
+            body = {"code": exc.code, "message": exc.message}
+            if exc.details is not None:
+                body["details"] = exc.details
+            return Response({"error": body}, status=exc.status)
         return super().handle_exception(exc)
 
 

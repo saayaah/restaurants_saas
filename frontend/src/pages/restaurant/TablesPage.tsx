@@ -124,10 +124,35 @@ export default function TablesPage() {
           <ul className="divide-y divide-slate-200 text-sm">
             {tables.map((table) => (
               <li key={table.id} className="flex items-center justify-between py-2">
-                <span className={table.is_active ? "" : "text-slate-400 line-through"}>Table {table.number}</span>
-                <Button variant="ghost" className="px-3 py-1 text-xs" onClick={() => toggleTable(table)}>
-                  {table.is_active ? "Deactivate" : "Activate"}
-                </Button>
+                <span className={table.is_active ? "" : "text-slate-400 line-through"}>
+                  Table {table.number}
+                  <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${table.occupied ? "bg-amber-100 text-amber-900" : "bg-green-100 text-green-900"}`}>
+                    {table.occupied ? "Guests seated" : "Free"}
+                  </span>
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="ghost"
+                    className="px-3 py-1 text-xs"
+                    disabled={table.occupied || busy}
+                    title={table.occupied ? "Guests are still seated" : "Confirm the table is cleaned"}
+                    onClick={async () => {
+                      setError(null);
+                      try {
+                        await ownerApi.markTableCleaned(table.id);
+                        setNotice(`Table ${table.number} marked as cleaned.`);
+                        setTables(await ownerApi.tables());
+                      } catch (err) {
+                        setError(errorMessage(err));
+                      }
+                    }}
+                  >
+                    Mark cleaned
+                  </Button>
+                  <Button variant="ghost" className="px-3 py-1 text-xs" onClick={() => toggleTable(table)}>
+                    {table.is_active ? "Deactivate" : "Activate"}
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>

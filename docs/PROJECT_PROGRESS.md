@@ -30,3 +30,49 @@
 Tests: Phase 1 backend tests written (apps/core/tests.py: public health check, no error leakage). Not yet executed.
 Open items: none. All Phase 0 decisions are confirmed.
 Next task: Git commit of Phase 1, then Phase 2 when approved.
+
+
+## Phase 3: restaurant setup
+| Task | Status |
+|---|---|
+| Backend: profile and settings, categories, items with paise prices, option groups, tables, shared QR, public read-only menu, tests | WRITTEN, NOT RUN |
+| Frontend: settings, menu editor, tables and QR (print and regenerate) | WRITTEN, NOT BUILT |
+| Food image upload (needs Supabase Storage) | DEFERRED, see docs/PHASE3_NOTES.md |
+| Delivery address form | DEFERRED (D-009) |
+
+
+## Phase 4: customer ordering
+| Task | Status |
+|---|---|
+| Backend: phone checks (one per order), dining sessions, server-side pricing, order creation, order tracking, tests | WRITTEN, NOT RUN |
+| Frontend: menu with options, cart, checkout with phone code, order status | WRITTEN, NOT BUILT |
+| Self-service session decision, delivery refusal, order token in address | FLAGGED FOR REVIEW, see docs/PHASE4_NOTES.md |
+
+
+## Session rework (analysis only, 2026-11-10)
+| Task | Status |
+|---|---|
+| Decisions D-026 to D-031 recorded; D-014 corrected; D-008 and D-013 clarified | DONE |
+| D-032 self-service and sessions | OPEN |
+| Contradictions identified (C1 to C11) | DONE, see docs/SESSION_IMPLEMENTATION_PLAN.md |
+| Implementation plan | AWAITING APPROVAL |
+| Application code changes | NOT STARTED (by instruction) |
+
+
+## Session rework (final requirement, 2026-11-10)
+| Task | Status |
+|---|---|
+| Inspect code and decisions; identify conflicts C1 to C15 | DONE, see docs/SESSION_REWORK_PLAN_V2.md |
+| Decision records D-041 to D-051 proposed; D-027 superseded; D-028 amended | DONE, awaiting approval |
+| Plan v2 written; v1 marked partly superseded | DONE |
+| Application code changes | NOT STARTED (awaiting approval) |
+| Open: D-032 self-service, decisions in plan section 15 | OPEN |
+
+## Session rework: implementation (approved 2026-11-10)
+| Task | Status |
+|---|---|
+| Decisions D-032, D-041 to D-051 confirmed | DONE |
+| Backend: sessions (one per guest per table, restaurant-scoped self-service), HttpOnly cookie, identity HMAC with DINING_IDENTITY_KEY, restore rules, idempotent orders, Origin check, expiry command, owner session view, table cleaned rule, tests | WRITTEN, NOT RUN |
+| Frontend: cart with restore-first checkout, session page with all orders, owner guest sessions page, table occupancy and mark cleaned | WRITTEN, NOT BUILT |
+| Local database reset and new migrations (dining, customers, ordering, tables) | OWNER TO RUN |
+| Phase 5 (kitchen) and Phase 6 (bills, closing sessions) | NOT STARTED |

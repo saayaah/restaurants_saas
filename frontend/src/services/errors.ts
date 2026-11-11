@@ -25,3 +25,9 @@ export function fieldErrors(error: unknown): Record<string, string> {
   }
   return result;
 }
+
+/** The machine-readable error code from the backend, e.g. SESSION_EXPIRED. */
+export function errorCodeOf(error: unknown): string | undefined {
+  if (!axios.isAxiosError(error)) return undefined;
+  return (error.response?.data as { error?: { code?: string } } | undefined)?.error?.code;
+}

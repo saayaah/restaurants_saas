@@ -133,10 +133,106 @@ export interface TableRecord {
   id: string;
   number: string;
   is_active: boolean;
+  occupied: boolean;
+  cleaned_at: string | null;
 }
 
 export interface QRInfo {
   token: string;
   path: string;
   created_at: string;
+}
+
+export interface PublicOption {
+  id: string;
+  name: string;
+  extra_price: string;
+  is_available: boolean;
+}
+
+export interface PublicModifierGroup {
+  id: string;
+  name: string;
+  min_select: number;
+  max_select: number;
+  is_required: boolean;
+  options: PublicOption[];
+}
+
+export interface PublicItem {
+  id: string;
+  name: string;
+  description: string;
+  price: string;
+  is_available: boolean;
+  modifier_groups: PublicModifierGroup[];
+}
+
+export interface PublicCategory {
+  id: string;
+  name: string;
+  items: PublicItem[];
+}
+
+export interface PublicMenu {
+  restaurant: {
+    name: string;
+    description: string;
+    enabled_modes: string[];
+    bill_request_enabled: boolean;
+    accepting_orders: boolean;
+  };
+  categories: PublicCategory[];
+}
+
+export interface CartIssue {
+  menu_item_id: string;
+  code: string;
+  message: string;
+}
+
+export interface CartValidation {
+  accepting_orders: boolean;
+  subtotal: string;
+  total: string;
+  lines: { menu_item_id: string; name: string; quantity: number; unit_price: string; line_total: string; options: string[] }[];
+}
+
+export interface OrderStatusView {
+  order_id: string;
+  display_number: number;
+  status: "RECEIVED" | "PREPARING" | "READY" | "COMPLETED" | "REJECTED";
+  mode: string;
+  total: string;
+  restaurant_name: string;
+  created_at: string;
+  items: { name: string; quantity: number; line_total: string; options: string[] }[];
+}
+
+export interface SessionOrder {
+  order_id: string;
+  display_number: number;
+  status: "RECEIVED" | "PREPARING" | "READY" | "COMPLETED" | "REJECTED";
+  total: string;
+  created_at: string;
+  items: { name: string; quantity: number; line_total: string; options: string[] }[];
+}
+
+export interface SessionView {
+  mode: "dine_in" | "self_service";
+  table_number: string | null;
+  expires_at: string;
+  running_total: string;
+  orders: SessionOrder[];
+  restored?: boolean;
+}
+
+export interface OwnerSessionSummary {
+  id: string;
+  table_number: string | null;
+  status: string;
+  opened_at: string;
+  expires_at: string;
+  order_count: number;
+  running_total: string;
 }
