@@ -39,22 +39,52 @@ def is_accepting_orders(restaurant):
     return restaurant.status == Status.ACTIVE and restaurant.accepts_orders
 
 
-def register_owner(*, phone, email, password, restaurant_name, restaurant_description=""):
+def register_owner(*, owner_name, phone, email, password, restaurant_name, licence_id, pincode, city, state,
+                   country="India", restaurant_description=""):
     email = email.strip().lower()
-    if User.objects.filter(phone=phone).exists() or User.objects.filter(email=email).exists():
+    licence_id = licence_id.strip().upper()
+    # A record created by the email step, with the email already verified, is completed here.
+    pending = User.objects.filter(email=email, phone=phone, is_active=False, email_verified_at__isnull=False).first()
+    if pending is None and (User.objects.filter(phone=phone).exists() or User.objects.filter(email=email).exists()):
         raise ServiceError("ACCOUNT_EXISTS", ACCOUNT_EXISTS_MESSAGE, 409)
+    from django.conf import settings as django_settings
+
+    if pending is not None and getattr(django_settings, "REGISTRATION_PHONE_CODE_REQUIRED", False) \
+            and pending.phone_verified_at is None:
+        raise ServiceError("PHONE_NOT_VERIFIED", "Verify your phone number before creating the account.", 422)
+    if Restaurant.objects.filter(licence_id=licence_id).exists():
+        raise ServiceError("LICENCE_EXISTS", "This licence ID is already registered. Contact support if it is yours.", 409)
     account_services.check_password(password, User(phone=phone, email=email))
 
     with transaction.atomic():
-        user = User.objects.create_user(phone=phone, password=password, email=email)
+        if pending is not None:
+            user = pending
+            user.set_password(password)
+            user.full_name = owner_name.strip()
+            user.is_active = True
+            user.save()
+        else:
+            user = User.objects.create_user(phone=phone, password=password, email=email)
+            user.full_name = owner_name.strip()
+            user.save(update_fields=["full_name", "updated_at"])
         restaurant = Restaurant.objects.create(
             name=restaurant_name.strip(),
             description=restaurant_description.strip(),
             status=Status.PENDING_APPROVAL,
+            enabled_modes=["dine_in"],
+            licence_id=licence_id,
+            pincode=pincode.strip(),
+            city=city.strip(),
+            state=state,
+            country=country,
         )
         RestaurantMembership.objects.create(user=user, restaurant=restaurant, role=Role.OWNER)
-        issue_challenge(user, account_services.PURPOSE_PHONE, "SMS", phone)
-        issue_challenge(user, account_services.PURPOSE_EMAIL, "EMAIL", email)
+        # One code only (D-007 amended): the email. The phone is used for sign-in and recovery,
+        # and is verified by SMS when recovery needs it.
+        if pending is None:
+            issue_challenge(user, account_services.PURPOSE_EMAIL, "EMAIL", email)
+            if getattr(django_settings, "REGISTRATION_PHONE_CODE_REQUIRED", False):
+                issue_challenge(user, account_services.PURPOSE_PHONE, "SMS", phone)
         audit.record(
             action="REGISTRATION_SUBMITTED",
             entity_type="restaurant",
@@ -115,16 +145,16 @@ def change_status(*, restaurant_id, to_status, actor, reason=""):
     return restaurant
 
 
-def create_staff_account(*, restaurant, phone, actor):
-    """Owner adds a kitchen account. The staff member verifies the phone and sets a password."""
+def create_staff_account(*, restaurant, name, phone, password, actor):
+    """Owner adds a kitchen account with a first password. The staff member signs in with phone and password."""
     if User.objects.filter(phone=phone).exists():
         raise ServiceError("ACCOUNT_EXISTS", ACCOUNT_EXISTS_MESSAGE, 409)
+    account_services.check_password(password, User(phone=phone))
     with transaction.atomic():
-        user = User(phone=phone)
-        user.set_unusable_password()
+        user = User(phone=phone, full_name=name.strip())
+        user.set_password(password)
         user.save()
         RestaurantMembership.objects.create(user=user, restaurant=restaurant, role=Role.KITCHEN)
-        issue_challenge(user, account_services.PURPOSE_PHONE, "SMS", phone)
         audit.record(
             action="STAFF_ACCOUNT_CREATED",
             entity_type="membership",
@@ -133,6 +163,50 @@ def create_staff_account(*, restaurant, phone, actor):
             restaurant_id=restaurant.id,
         )
     return user
+
+
+def _kitchen_membership(restaurant, user_id):
+    membership = (
+        RestaurantMembership.objects.select_related("user")
+        .filter(restaurant=restaurant, user_id=user_id, role=Role.KITCHEN)
+        .first()
+    )
+    if membership is None:
+        raise ServiceError("NOT_FOUND", "Kitchen account not found.", 404)
+    return membership
+
+
+def set_staff_active(*, restaurant, user_id, is_active, actor):
+    with transaction.atomic():
+        membership = _kitchen_membership(restaurant, user_id)
+        membership.is_active = is_active
+        membership.save(update_fields=["is_active"])
+        membership.user.is_active = is_active
+        membership.user.save(update_fields=["is_active", "updated_at"])
+        audit.record(
+            action="STAFF_ACCOUNT_ACTIVATED" if is_active else "STAFF_ACCOUNT_DEACTIVATED",
+            entity_type="membership",
+            entity_id=membership.user_id,
+            actor=actor,
+            restaurant_id=restaurant.id,
+        )
+    return membership
+
+
+def reset_staff_password(*, restaurant, user_id, password, actor):
+    with transaction.atomic():
+        membership = _kitchen_membership(restaurant, user_id)
+        account_services.check_password(password, membership.user)
+        membership.user.set_password(password)
+        membership.user.save(update_fields=["password", "updated_at"])
+        audit.record(
+            action="STAFF_PASSWORD_RESET",
+            entity_type="membership",
+            entity_id=membership.user_id,
+            actor=actor,
+            restaurant_id=restaurant.id,
+        )
+    return membership
 
 
 def submit_reconsideration(*, restaurant, actor, subject, body):
@@ -263,5 +337,25 @@ def update_settings(*, restaurant, actor, changes):
                 "accepts_orders": locked.accepts_orders,
                 "bill_request_enabled": locked.bill_request_enabled,
             },
+        )
+    return locked
+
+
+def update_branding(*, restaurant, actor, changes):
+    from . import branding as brand
+
+    with transaction.atomic():
+        locked = Restaurant.objects.select_for_update().get(pk=restaurant.pk)
+        before = brand.merged(locked.branding)
+        locked.branding = brand.update(locked.branding, changes)
+        locked.save(update_fields=["branding", "updated_at"])
+        audit.record(
+            action="BRANDING_UPDATED",
+            entity_type="restaurant",
+            entity_id=locked.id,
+            actor=actor,
+            restaurant_id=locked.id,
+            before=before,
+            after=locked.branding,
         )
     return locked

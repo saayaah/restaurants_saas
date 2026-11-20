@@ -44,8 +44,14 @@ def place_order_in_session(*, restaurant_id, raw_cookie, mode, lines, idempotenc
             if existing is not None:
                 return existing, False
 
+            from apps.billing.services import session_is_billed  # local import avoids a circular import
+            if session_is_billed(session):
+                raise ServiceError("SESSION_BILLED", "Your bill is ready, so new orders are closed. Please ask the staff.", 409)
+
             if not is_accepting_orders(restaurant):
                 raise ServiceError("RESTAURANT_NOT_ACCEPTING_ORDERS", "This restaurant is not taking orders right now.", 403)
+            if mode != "dine_in":
+                raise ServiceError("MODE_NOT_AVAILABLE", "Only dine-in ordering is available for now.", 422)
             if mode != _mode_for_session(session):
                 raise ServiceError("MODE_MISMATCH", "This order does not match your session's ordering option.", 422)
             if mode not in restaurant.enabled_modes:

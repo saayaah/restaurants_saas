@@ -9,11 +9,11 @@ const labels: Record<RestaurantStatus, string> = {
 };
 
 const colours: Record<RestaurantStatus, string> = {
-  PENDING_APPROVAL: "bg-amber-100 text-amber-900",
-  ACTIVE: "bg-green-100 text-green-900",
-  RESTRICTED: "bg-orange-100 text-orange-900",
-  SUSPENDED: "bg-slate-200 text-slate-900",
-  REJECTED: "bg-red-100 text-red-900",
+  PENDING_APPROVAL: "bg-slate-100 text-slate-700",
+  ACTIVE: "bg-brand-soft text-brand-dark",
+  RESTRICTED: "bg-amber-50 text-amber-900",
+  SUSPENDED: "bg-slate-200 text-slate-800",
+  REJECTED: "bg-red-50 text-red-800",
 };
 
 export default function StatusBadge({ status }: { status: RestaurantStatus }) {

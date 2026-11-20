@@ -9,6 +9,8 @@ export interface CartLine extends CartLinePayload {
   key: string;
   name: string;
   optionNames: string[];
+  /** Price per portion, shown in the cart. The server still calculates the real total at checkout. */
+  unitPrice?: number;
 }
 
 const storageKey = (token: string) => `rs_cart_${token}`;
@@ -66,7 +68,11 @@ export function useCart(token: string) {
     );
   }, []);
 
-  const clear = useCallback(() => setLines([]), []);
+  // Remove the saved cart at once, so it stays empty even if this page closes straight after (for example, after placing an order).
+  const clear = useCallback(() => {
+    localStorage.removeItem(storageKey(token));
+    setLines([]);
+  }, [token]);
 
   const count = lines.reduce((sum, line) => sum + line.quantity, 0);
   return { lines, add, setQuantity, clear, count };

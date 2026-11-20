@@ -41,10 +41,12 @@ def cleanup_expired_attempts(limit=100):
         Attempt.objects.filter(id__in=ids).update(phone=None, code_hash="", status=Attempt.Status.EXPIRED)
 
 
-def start_check(*, restaurant, phone, mode, table_number=""):
+def start_check(*, restaurant, phone, mode, table_number="", table_token=""):
     cleanup_expired_attempts()
     if not is_accepting_orders(restaurant):
         raise ServiceError("RESTAURANT_NOT_ACCEPTING_ORDERS", "This restaurant is not taking orders right now.", 403)
+    if mode != "dine_in":
+        raise ServiceError("MODE_NOT_AVAILABLE", "Only dine-in ordering is available for now.", 422)
     if mode not in restaurant.enabled_modes:
         raise ServiceError("MODE_NOT_AVAILABLE", "This ordering option is not offered by the restaurant.", 422)
     if mode == "delivery":
@@ -52,12 +54,20 @@ def start_check(*, restaurant, phone, mode, table_number=""):
 
     table = None
     if mode == "dine_in":
-        number = (table_number or "").strip().upper()
-        if not number:
-            raise ServiceError("TABLE_REQUIRED", "Enter the table number printed on your table.", 422)
-        table = Table.objects.filter(restaurant=restaurant, number=number, is_active=True).first()
-        if table is None:
-            raise ServiceError("TABLE_NOT_FOUND", "That table number is not valid for this restaurant.", 422)
+        from apps.tables.services import resolve_table_token
+
+        if table_token:
+            # The table is known from its code. Guests do not type a table number.
+            table = resolve_table_token(table_token, restaurant=restaurant)
+            if table is None:
+                raise ServiceError("TABLE_NOT_FOUND", "This table code is not valid for this restaurant.", 422)
+        else:
+            number = (table_number or "").strip().upper()
+            if not number:
+                raise ServiceError("TABLE_REQUIRED", "Scan the code on your table to order.", 422)
+            table = Table.objects.filter(restaurant=restaurant, number=number, is_active=True).first()
+            if table is None:
+                raise ServiceError("TABLE_NOT_FOUND", "That table number is not valid for this restaurant.", 422)
 
     now = timezone.now()
     with transaction.atomic():

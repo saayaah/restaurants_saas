@@ -1,15 +1,23 @@
+# Secrets
+.env
+backend/.env
+frontend/.env*
+
 # Python
 .venv/
+venv/
 __pycache__/
 *.pyc
-# Environment and secrets
-.env
-.env.*
-!.env.example
+*.sqlite3
+before.txt
+after.txt
+
 # Node
 node_modules/
 frontend/dist/
-# OS and editors
+
+# Editors and system
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db
-.vscode/

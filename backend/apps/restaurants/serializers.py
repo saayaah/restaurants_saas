@@ -2,11 +2,36 @@ from rest_framework import serializers
 
 from apps.accounts.serializers import PhoneField
 
-MODE_CHOICES = ["dine_in", "self_service", "delivery"]
+# Only dine-in is offered for now. Self-service and delivery are switched off (not deleted).
+MODE_CHOICES = ["dine_in"]
 
 
 class StaffCreateSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120)
     phone = PhoneField()
+    password = serializers.CharField(write_only=True, min_length=8, max_length=128, trim_whitespace=False)
+    confirm_password = serializers.CharField(write_only=True, min_length=8, max_length=128, trim_whitespace=False)
+
+    def validate(self, attrs):
+        if attrs["password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError({"confirm_password": "The two passwords do not match."})
+        del attrs["confirm_password"]
+        return attrs
+
+
+class StaffPasswordSerializer(serializers.Serializer):
+    password = serializers.CharField(write_only=True, min_length=8, max_length=128, trim_whitespace=False)
+    confirm_password = serializers.CharField(write_only=True, min_length=8, max_length=128, trim_whitespace=False)
+
+    def validate(self, attrs):
+        if attrs["password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError({"confirm_password": "The two passwords do not match."})
+        del attrs["confirm_password"]
+        return attrs
+
+
+class StaffStatusSerializer(serializers.Serializer):
+    is_active = serializers.BooleanField()
 
 
 class ReconsiderationSerializer(serializers.Serializer):

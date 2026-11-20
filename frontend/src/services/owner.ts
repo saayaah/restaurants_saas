@@ -1,5 +1,6 @@
 import { api } from "./api";
 import type {
+  BillView,
   OwnerSessionSummary,
   SessionOrder,
   MenuCategory,
@@ -82,7 +83,7 @@ export const ownerApi = {
   async sessions(status = "ACTIVE"): Promise<OwnerSessionSummary[]> {
     return (await api.get<OwnerSessionSummary[]>("/restaurant/sessions/", { params: { status } })).data;
   },
-  async sessionDetail(id: string): Promise<OwnerSessionSummary & { orders: SessionOrder[] }> {
+  async sessionDetail(id: string): Promise<OwnerSessionSummary & { orders: SessionOrder[]; bill: BillView | null }> {
     return (await api.get(`/restaurant/sessions/${id}/`)).data;
   },
 
@@ -91,5 +92,26 @@ export const ownerApi = {
   },
   async regenerateQr(): Promise<QRInfo> {
     return (await api.post<QRInfo>("/restaurant/qr/regenerate/", {})).data;
+  },
+};
+
+/** Billing calls (Phase 6). Owner only; the server enforces it. */
+export const billingApi = {
+  async billRequests(): Promise<{ id: string; table_number: string | null; status: string }[]> {
+    return (await api.get("/restaurant/bill-requests/")).data;
+  },
+  advanceBillRequest: (id: string, toStatus: "PROCESSING" | "COMPLETED") =>
+    api.post(`/restaurant/bill-requests/${id}/status/`, { to_status: toStatus }),
+  issueBill: (sessionId: string) => api.post(`/restaurant/sessions/${sessionId}/bill/`, {}),
+  recordPayment: (billId: string, amount: string, method: string) =>
+    api.post(`/restaurant/bills/${billId}/payments/`, { amount, method }),
+  voidBill: (billId: string, reason: string) => api.post(`/restaurant/bills/${billId}/void/`, { reason }),
+  closeSession: (sessionId: string) => api.post(`/restaurant/sessions/${sessionId}/close/`, {}),
+};
+
+/** Table codes (one per table) for the printed cards. */
+export const tableCodeApi = {
+  async createCode(tableId: string, regenerate = false): Promise<TableRecord> {
+    return (await api.post<TableRecord>(`/restaurant/tables/${tableId}/qr/`, { regenerate })).data;
   },
 };

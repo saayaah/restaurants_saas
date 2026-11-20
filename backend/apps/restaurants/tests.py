@@ -118,7 +118,7 @@ class RegistrationApprovalTests(APITestCase):
         self.restaurant.save()
         response = self.client.post(
             "/api/v1/auth/register/start/",
-            {"phone": OWNER_A_PHONE, "email": "new@example.com", "password": "Sturdy-Passw0rd!", "restaurant_name": "Again"},
+            {"phone": OWNER_A_PHONE, "email": "new@example.com", "password": "Sturdy-Passw0rd!", "confirm_password": "Sturdy-Passw0rd!", "restaurant_name": "Again", "owner_name": "Test Owner", "licence_id": "LIC-TEST-0001", "pincode": "575001", "city": "Mangaluru", "state": "Karnataka"},
             format="json",
         )
         self.assertEqual(response.status_code, 409)
@@ -216,23 +216,6 @@ class OwnerPhoneAccessTests(APITestCase):
         self.assertFalse(PhoneAccessLog.objects.exists())
 
 
-@override_settings(OTP_SENDER="apps.accounts.delivery.MemorySender")
-class StaffAccountTests(APITestCase):
-    def setUp(self):
-        self.owner, self.restaurant = make_restaurant("Staffed", Restaurant.Status.ACTIVE, OWNER_A_PHONE)
-
-    def test_owner_creates_kitchen_account_that_is_not_yet_verified(self):
-        self.client.force_authenticate(self.owner)
-        response = self.client.post("/api/v1/restaurant/staff/", {"phone": KITCHEN_PHONE}, format="json")
-        self.assertEqual(response.status_code, 201)
-        staff = User.objects.get(phone=KITCHEN_PHONE)
-        self.assertIsNone(staff.phone_verified_at)
-        self.assertFalse(staff.has_usable_password())
-        membership = RestaurantMembership.objects.get(user=staff)
-        self.assertEqual(membership.role, RestaurantMembership.Role.KITCHEN)
-        self.assertEqual(membership.restaurant, self.restaurant)
-
-
 class RestaurantSettingsTests(APITestCase):
     def setUp(self):
         self.owner, self.restaurant = make_restaurant("Settings Cafe", Restaurant.Status.PENDING_APPROVAL, OWNER_A_PHONE)
@@ -246,20 +229,20 @@ class RestaurantSettingsTests(APITestCase):
         self.restaurant.refresh_from_db()
         self.assertEqual(self.restaurant.description, "Family restaurant")
 
-    def test_settings_store_chosen_modes_without_duplicates(self):
+    def test_settings_store_dine_in(self):
         response = self.client.patch(
             "/api/v1/restaurant/settings/",
-            {"enabled_modes": ["dine_in", "self_service", "dine_in"], "bill_request_enabled": True},
+            {"enabled_modes": ["dine_in", "dine_in"], "bill_request_enabled": True},
             format="json",
         )
         self.assertEqual(response.status_code, 200)
         self.restaurant.refresh_from_db()
-        self.assertEqual(self.restaurant.enabled_modes, ["dine_in", "self_service"])
+        self.assertEqual(self.restaurant.enabled_modes, ["dine_in"])
         self.assertTrue(self.restaurant.bill_request_enabled)
 
-    def test_unknown_mode_is_refused(self):
+    def test_self_service_cannot_be_chosen_for_now(self):
         response = self.client.patch(
-            "/api/v1/restaurant/settings/", {"enabled_modes": ["takeaway"]}, format="json"
+            "/api/v1/restaurant/settings/", {"enabled_modes": ["self_service"]}, format="json"
         )
         self.assertEqual(response.status_code, 400)
 

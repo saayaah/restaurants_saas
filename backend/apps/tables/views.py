@@ -1,6 +1,8 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.core.errors import ServiceError
 from apps.restaurants.base import OwnerAPIView, get_for_restaurant
@@ -23,6 +25,7 @@ def _table(table):
         "is_active": table.is_active,
         "occupied": _occupied(table),
         "cleaned_at": table.cleaned_at,
+        "qr_token": table.qr_token,
     }
 
 
@@ -98,3 +101,30 @@ class QRRegenerateView(OwnerAPIView):
     def post(self, request):
         qr = services.regenerate_qr(restaurant=self.restaurant, actor=request.user)
         return Response({"token": qr.token, "path": f"/r/{qr.token}", "created_at": qr.created_at})
+
+
+class TableQRView(OwnerAPIView):
+    """Create (or, with regenerate, replace) this table's code."""
+
+    def post(self, request, pk):
+        table = get_for_restaurant(Table.objects.all(), self.restaurant, pk)
+        table = services.ensure_table_token(table=table, actor=request.user,
+                                            regenerate=bool(request.data.get("regenerate")))
+        return Response(_table(table))
+
+
+class PublicTableEntryView(APIView):
+    """Scanning a table's code. Returns where to send the guest, with the table code kept for ordering."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, token):
+        from apps.tables.services import resolve_table_token
+        from apps.tables.services import ensure_active_qr
+
+        table = resolve_table_token(token)
+        if table is None:
+            return Response({"error": {"code": "NOT_FOUND", "message": "This table code is not valid."}}, status=404)
+        menu_token = ensure_active_qr(restaurant=table.restaurant).token
+        return Response({"table_number": table.number, "menu_token": menu_token, "table_token": token})

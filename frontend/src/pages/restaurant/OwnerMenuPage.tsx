@@ -1,3 +1,4 @@
+import { imagesApi } from "../../services/images";
 import { useEffect, useState, type FormEvent } from "react";
 import StatusCard from "../../components/StatusCard";
 import { Button, ErrorBanner, Field, SuccessBanner, TextArea, TextInput } from "../../components/Form";
@@ -242,6 +243,29 @@ function ItemRow({ item, onChanged, onError }: PanelProps & { item: MenuItemReco
         <Button variant="ghost" className="px-3 py-1 text-xs" onClick={() => run(() => ownerApi.updateItem(item.id, { price_rupees: editPrice.trim() }), "Price updated.")}>
           Save price
         </Button>
+      </div>
+      <div className="flex items-center gap-3 text-sm">
+        {(item as { image_url?: string | null }).image_url && (
+          <img src={(item as { image_url?: string | null }).image_url as string} alt="" className="h-12 w-12 rounded object-cover" />
+        )}
+        <label className="cursor-pointer text-xs text-blue-700 underline">
+          {(item as { image_url?: string | null }).image_url ? "Change photo" : "Add photo"}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              try {
+                await imagesApi.upload("ITEM", file, item.id);
+                await onChanged("Photo saved.");
+              } catch (err) {
+                onError(err instanceof Error ? err.message : "Could not upload the photo.");
+              }
+            }}
+          />
+        </label>
       </div>
       {showModifiers && <ModifierPanel item={item} onChanged={onChanged} onError={onError} />}
     </li>

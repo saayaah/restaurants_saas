@@ -36,6 +36,7 @@ class User(AbstractBaseUser):
     phone_verified_at = models.DateTimeField(null=True, blank=True)
     email = models.EmailField(unique=True, null=True, blank=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)
+    full_name = models.CharField(max_length=120, blank=True, default="")
     is_active = models.BooleanField(default=True)
     is_platform_admin = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -60,6 +61,7 @@ class OtpChallenge(models.Model):
     class Purpose(models.TextChoices):
         REGISTRATION_PHONE = "REGISTRATION_PHONE", "Registration phone"
         REGISTRATION_EMAIL = "REGISTRATION_EMAIL", "Registration email"
+        PASSWORD_RESET = "PASSWORD_RESET", "Password reset"
 
     class Channel(models.TextChoices):
         SMS = "SMS", "SMS"

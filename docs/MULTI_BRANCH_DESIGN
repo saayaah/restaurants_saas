@@ -1,0 +1,131 @@
+# Multi-Branch Design (Phase 2 and Phase 3)
+
+Status: proposed, awaiting review before Phase 4 (models and migrations).
+
+## 1. Decisions taken (defaults, change if needed)
+
+- Analytics: orders, revenue, active branches, active dining sessions, pending orders, pending bill requests, commission outstanding.
+- Branch managers see only the branches assigned to them. The organization owner sees all branches.
+- Commission: one consolidated total for the organization, plus one statement per branch. Branch ledgers are not changed.
+
+## 2. Current backend (as inspected)
+
+- `Restaurant` is the tenant. Menu, tables, QR codes, orders, dining sessions, bills, payments, commission ledger, statements and audit records all reference a restaurant. Data isolation between branches already exists.
+- `RestaurantMembership` links a user to a restaurant with role `OWNER` or `KITCHEN`. A user may hold several memberships.
+- `OwnerAPIView` takes the restaurant from `request.membership`. Each owner request therefore works on one branch.
+- Guest QR codes resolve to one restaurant. Guests at one branch cannot reach another branch's session.
+- Database triggers block changes to audit logs, payments, status history and commission ledger entries. Migrations must not touch these tables.
+
+## 3. Target model
+
+```
+Organization (new)
+  id (UUID), name, owner (User, nullable until assigned),
+  created_at, updated_at
+
+Restaurant (existing)
+  + organization (FK Organization, nullable)     # null = independent restaurant
+
+RestaurantMembership (existing)
+  role: OWNER | KITCHEN | ORG_OWNER | BRANCH_MANAGER
+  restaurant: nullable when role = ORG_OWNER
+  organization: nullable (set for ORG_OWNER)
+  constraint: ORG_OWNER -> organization set, restaurant null
+              BRANCH_MANAGER or OWNER or KITCHEN -> restaurant set
+```
+
+Notes:
+- `OWNER` stays as it is for independent restaurants, so existing accounts are unaffected.
+- `ORG_OWNER` gives access to every branch of one organization.
+- `BRANCH_MANAGER` gives access to the branches listed on that user's memberships.
+
+## 4. Access rules
+
+| Action | ORG_OWNER | BRANCH_MANAGER | OWNER (independent) | KITCHEN |
+|---|---|---|---|---|
+| Open any branch of the organization | yes | assigned branches only | own only | own only |
+| Menu, tables, QR, settings | all branches | assigned | own | no |
+| Orders (all statuses) | all branches | assigned | own | own (Received/Preparing/Ready moves only) |
+| Bills and payments | all branches | assigned | own | no |
+| Consolidated analytics | yes | no | no | no |
+| Commission statements | consolidated and per branch | no | own | no |
+| Create or deactivate branches | yes | no | no | no |
+| Manage branch managers | yes | no | no | no |
+
+Every check happens on the server, in the permission classes and service layer. The page never decides access by itself.
+
+## 5. Branch selection on each request
+
+1. The server reads `X-Restaurant-Id` from the request header if present.
+2. If the user is `OWNER` or `KITCHEN` with one restaurant, the header is optional.
+3. If the user is `ORG_OWNER` or `BRANCH_MANAGER`, the header is required. The server checks that the branch belongs to the user's organization or assignments. Otherwise it returns 404, not 403, so branch existence is not revealed.
+4. A user with several `OWNER` memberships and no header gets a clear error asking them to choose a branch. The server never guesses.
+
+## 6. API changes
+
+New:
+- `POST /organizations/` (Super Admin creates, or an existing owner converts an independent restaurant)
+- `GET, PATCH /organization/` (current organization of the caller)
+- `GET /organization/branches/`, `POST /organization/branches/`
+- `PATCH /organization/branches/{id}/`, `POST /organization/branches/{id}/activate/`, `POST .../deactivate/`
+- `GET /organization/analytics/?branch=all|{id}`
+- `GET /organization/commission/` (consolidated plus per branch)
+- `GET, POST /organization/managers/`, `DELETE /organization/managers/{membership_id}/`
+
+Changed:
+- `OwnerAPIView` reads the branch header and applies the rules in section 5.
+- Existing owner endpoints need no URL change.
+
+Unchanged:
+- Guest QR, guest sessions, kitchen endpoints, commission statement generation and Super Admin verification.
+
+## 7. Migration plan (no data loss)
+
+Migration 1, `restaurants`:
+- Create `Organization`.
+- Add nullable `organization` to `Restaurant`.
+- Extend `RestaurantMembership.role` choices and add nullable `organization`.
+- Add the role constraint.
+
+Migration 2, data (reversible, no deletes):
+- For each existing restaurant with no organization, create one organization named after it and link the restaurant.
+- Existing `OWNER` memberships stay `OWNER`.
+- Nothing in orders, bills, payments, ledger or audit is modified.
+
+Verification after migration:
+- Row counts of restaurants, memberships, orders, bills, payments and ledger entries are identical before and after.
+- Every existing owner can still sign in and open their single branch.
+- Permanent-record triggers still block updates and deletes.
+
+Rollback:
+- Migration 2 reverses by unlinking organizations (no data loss).
+- Migration 1 reverses by dropping the new columns and table, after the data step is undone.
+
+## 8. Breaking-change checks
+
+- Owners with several `OWNER` memberships: the header rule (section 5) prevents silent branch switching.
+- Role choice list: any code that assumes only two roles must be checked. Tests will cover this.
+- Owner screens: the frontend needs a branch picker, shown only for `ORG_OWNER` and `BRANCH_MANAGER`.
+- Commission: consolidated totals are read-only sums of existing statements. No new ledger entries are created by the consolidated view.
+
+## 9. Phase plan
+
+| Phase | Output | Checkpoint |
+|---|---|---|
+| 2 | This design (done, for review) | Approval |
+| 3 | Migration scripts written and run on a copy of the database | Counts match |
+| 4 | Models, admin, constraints | Tests for constraints pass |
+| 5 | Organization and branch APIs | Permission tests pass |
+| 6 | Organization-level permissions and branch header | Cross-branch access tests refused |
+| 7 | Branch isolation for orders and sessions | Kitchen only sees its branch |
+| 8 | Consolidated analytics | Totals match per-branch sums |
+| 9 | Commission integration | No duplicate entries; statements unchanged |
+| 10 | Full test run and regression | All existing tests still pass |
+
+After Phase 10: the basic frontend for restaurants and admin, then deployment.
+
+## 10. Open items before Phase 4
+
+1. Confirm the defaults in section 1.
+2. Confirm that an independent restaurant may be converted into a chain later by the Super Admin, not by the owner alone.
+3. Confirm that a branch manager can deactivate nothing (only the organization owner can).

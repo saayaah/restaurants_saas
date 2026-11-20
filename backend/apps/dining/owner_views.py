@@ -40,5 +40,7 @@ class SessionDetailView(OwnerAPIView):
         if session is None:
             raise ServiceError("NOT_FOUND", "Not found.", 404)
         data = _summary(session)
-        data["orders"] = session_payload(session)["orders"]
+        payload = session_payload(session)
+        data["orders"] = payload["orders"]
+        data["bill"] = payload["bill"]
         return Response(data)

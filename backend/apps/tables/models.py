@@ -13,6 +13,8 @@ class Table(models.Model):
     restaurant = models.ForeignKey(Restaurant, on_delete=models.PROTECT, related_name="tables")
     number = models.CharField(max_length=10)
     is_active = models.BooleanField(default=True)
+    # The code printed for this table. Random, not the table number, so it cannot be guessed (D-002 amended).
+    qr_token = models.CharField(max_length=64, null=True, blank=True, unique=True)
     # Set when the owner confirms the table is cleaned after its guests have left (D-047).
     cleaned_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

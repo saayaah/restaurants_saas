@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import StatusBadge from "../../components/StatusBadge";
 import StatusCard from "../../components/StatusCard";
+import OwnerStats from "../../components/OwnerStats";
 import { Button, ErrorBanner, Field, SuccessBanner, TextArea, TextInput } from "../../components/Form";
 import { restaurantApi } from "../../services/restaurant";
 import { errorMessage } from "../../services/errors";
@@ -60,9 +61,15 @@ export default function OwnerDashboardPage() {
         </div>
       </div>
 
+      {status.status === "ACTIVE" && <OwnerStats />}
+
       <StatusCard title="Registration status">
         {status.status === "PENDING_APPROVAL" && (
-          <p>Your registration is being reviewed. You can finish setting up your menu once it is approved.</p>
+          <div className="space-y-2 text-sm text-slate-700">
+            <p className="font-medium text-amber-800">Waiting for approval</p>
+            <p>You can sign in and prepare everything now: menu, tables, look and feel, and table cards.</p>
+            <p>Orders open once the platform approves your restaurant. You will see the change here.</p>
+          </div>
         )}
         {status.status === "ACTIVE" && <p>Your restaurant is approved and can accept orders.</p>}
         {status.status === "REJECTED" && (

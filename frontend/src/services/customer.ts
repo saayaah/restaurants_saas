@@ -22,12 +22,18 @@ export const customerApi = {
   async session(token: string): Promise<SessionView> {
     return (await api.get<SessionView>(`/public/r/${token}/session/`)).data;
   },
-  async startCheck(token: string, body: { phone: string; mode: string; table_number: string }): Promise<{ check_id: string }> {
+  async tableEntry(tableToken: string): Promise<{ table_number: string; menu_token: string; table_token: string }> {
+    return (await api.get(`/public/t/${tableToken}/`)).data;
+  },
+  async startCheck(token: string, body: { phone: string; mode: string; table_number?: string; table_token?: string }): Promise<{ check_id: string }> {
     return (await api.post(`/public/r/${token}/session/checks/`, body)).data;
   },
   resendCode: (token: string, checkId: string) => api.post(`/public/r/${token}/session/checks/${checkId}/resend/`),
   async confirmCode(token: string, checkId: string, code: string): Promise<SessionView> {
     return (await api.post<SessionView>(`/public/r/${token}/session/checks/${checkId}/confirm/`, { code })).data;
+  },
+  async requestBill(token: string): Promise<SessionView> {
+    return (await api.post<SessionView>(`/public/r/${token}/session/bill-request/`, {})).data;
   },
   async placeOrder(
     token: string,

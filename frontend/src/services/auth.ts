@@ -7,6 +7,13 @@ export interface RegisterPayload {
   password: string;
   restaurant_name: string;
   restaurant_description: string;
+  owner_name: string;
+  confirm_password: string;
+  licence_id: string;
+  pincode: string;
+  city: string;
+  state: string;
+  country: string;
 }
 
 export const authApi = {

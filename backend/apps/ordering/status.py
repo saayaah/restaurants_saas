@@ -63,6 +63,10 @@ def change_status(*, restaurant, order_id, to_status, actor, role, reason=""):
             order=order, from_status=from_status, to_status=to_status, actor=actor,
             actor_role=role, reason=reason,
         )
+        if to_status == C:
+            # D-016: a completed order earns exactly one commission entry, in the same transaction.
+            from apps.commissions.services import record_completed_order  # local import avoids a cycle
+            record_completed_order(order=order, actor=actor)
         audit.record(
             action="ORDER_STATUS_CHANGED", entity_type="order", entity_id=order.id, actor=actor,
             restaurant_id=restaurant.id, before={"status": from_status}, after={"status": to_status},

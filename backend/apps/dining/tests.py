@@ -277,13 +277,17 @@ class OriginTests(SessionTestBase):
         self.assertEqual(response.json()["error"]["code"], "ORIGIN_REQUIRED")
 
 
-class SelfServiceTests(SessionTestBase):
-    def test_self_service_session_has_no_table_and_restores_by_cookie(self):
-        started = self.client.post(f"{self.base}/checks/", {"phone": GUEST_A, "mode": "self_service"},
-                                   format="json", HTTP_ORIGIN=ORIGIN)
-        self.client.post(f"{self.base}/checks/{started.json()['check_id']}/confirm/",
-                         {"code": code_for(GUEST_A)}, format="json", HTTP_ORIGIN=ORIGIN)
-        session = DiningSession.objects.get()
-        self.assertIsNone(session.table)
-        self.assertEqual(self.client.get(f"{self.base}/").json()["mode"], "self_service")
-        self.assertEqual(self.order(mode="self_service", key="ss").status_code, 201)
+class SelfServiceRefusedTests(SessionTestBase):
+    """Self-service is switched off for now. It must be refused everywhere, not only hidden on screen."""
+
+    def test_self_service_check_is_refused(self):
+        response = self.client.post(f"{self.base}/checks/", {"phone": GUEST_A, "mode": "self_service"},
+                                    format="json", HTTP_ORIGIN=ORIGIN)
+        self.assertEqual(response.json()["error"]["code"], "MODE_NOT_AVAILABLE")
+
+    def test_self_service_order_is_refused_even_on_an_older_restaurant_setting(self):
+        self.open_session()
+        self.restaurant.enabled_modes = ["dine_in", "self_service"]
+        self.restaurant.save()
+        response = self.order(mode="self_service", key="ss")
+        self.assertEqual(response.json()["error"]["code"], "MODE_NOT_AVAILABLE")

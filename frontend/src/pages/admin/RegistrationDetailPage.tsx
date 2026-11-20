@@ -96,7 +96,17 @@ export default function RegistrationDetailPage() {
           <div className="flex flex-wrap gap-2">
             {detail.status === "PENDING_APPROVAL" && (
               <>
-                <Button disabled={busy} onClick={() => act("approve")}>Approve</Button>
+                <p className="w-full text-sm text-amber-800">
+                  Call the owner on the number shown before approving. Confirm the restaurant is real and the details match.
+                </p>
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm("Have you phoned the owner and confirmed the details? Approve only after the call.")) act("approve");
+                  }}
+                >
+                  Approve
+                </Button>
                 <Button variant="danger" disabled={busy || !reason.trim()} onClick={() => act("reject")}>
                   Reject
                 </Button>

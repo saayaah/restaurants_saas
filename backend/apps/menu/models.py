@@ -29,6 +29,7 @@ class MenuItem(models.Model):
     name = models.CharField(max_length=120)
     description = models.TextField(blank=True, default="")
     price_paise = models.PositiveIntegerField()
+    image_id = models.UUIDField(null=True, blank=True)
     is_available = models.BooleanField(default=True)
     is_active = models.BooleanField(default=True)
     sort_order = models.PositiveIntegerField(default=0)

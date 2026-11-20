@@ -1,26 +1,29 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { toDataURL } from "qrcode";
+import { useEffect, useState, type FormEvent } from "react";
 import StatusCard from "../../components/StatusCard";
 import { Button, ErrorBanner, Field, SuccessBanner, TextInput } from "../../components/Form";
-import { ownerApi } from "../../services/owner";
+import { drawTableCard, qrCodePng } from "../../app/tableCard";
+import { brandingApi, type Branding } from "../../services/branding";
+import { ownerApi, tableCodeApi } from "../../services/owner";
 import { errorMessage } from "../../services/errors";
-import type { QRInfo, TableRecord } from "../../types/api";
+import type { TableRecord } from "../../types/api";
 
+/** Tables, one code per table, and the printable framed card beside each table number. */
 export default function TablesPage() {
   const [tables, setTables] = useState<TableRecord[]>([]);
-  const [qr, setQr] = useState<QRInfo | null>(null);
-  const [qrImage, setQrImage] = useState<string | null>(null);
+  const [branding, setBranding] = useState<Branding | null>(null);
+  const [restaurantName, setRestaurantName] = useState("");
+  const [cards, setCards] = useState<Record<string, string>>({});
   const [number, setNumber] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const printRef = useRef<HTMLDivElement>(null);
 
   async function load() {
     try {
-      const [t, q] = await Promise.all([ownerApi.tables(), ownerApi.qr()]);
+      const [t, b, profile] = await Promise.all([ownerApi.tables(), brandingApi.get(), ownerApi.profile()]);
       setTables(t);
-      setQr(q);
+      setBranding(b);
+      setRestaurantName(profile.name);
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -30,14 +33,36 @@ export default function TablesPage() {
     load();
   }, []);
 
-  // The QR encodes the public menu link. The table number is never in the QR (D-002).
+  // Draw a card for every table that has a code, using the current frame design.
   useEffect(() => {
-    if (!qr) return;
-    const url = `${window.location.origin}${qr.path}`;
-    toDataURL(url, { width: 320, margin: 2 })
-      .then(setQrImage)
-      .catch(() => setError("Could not draw the QR code."));
-  }, [qr]);
+    if (!branding) return;
+    const origin = window.location.origin;
+    let cancelled = false;
+    (async () => {
+      const next: Record<string, string> = {};
+      for (const table of tables) {
+        if (!table.qr_token) continue;
+        next[table.id] = await drawTableCard({
+          frameBackground: branding.frame_background,
+          frameText: branding.frame_text,
+          headerText: branding.header_text,
+          footerText: branding.footer_text,
+          frameStyle: branding.frame_style,
+          accent: branding.frame_accent,
+          font: branding.frame_font,
+          headerSize: branding.header_size,
+          platformFooter: branding.platform_footer ?? "Restaurant SaaS",
+          restaurantName,
+          tableNumber: table.number,
+          url: `${origin}/t/${table.qr_token}`,
+        });
+      }
+      if (!cancelled) setCards(next);
+    })().catch(() => !cancelled && setError("Could not draw the table cards."));
+    return () => {
+      cancelled = true;
+    };
+  }, [tables, branding, restaurantName]);
 
   async function addTable(event: FormEvent) {
     event.preventDefault();
@@ -47,12 +72,47 @@ export default function TablesPage() {
     try {
       await ownerApi.createTable(number.trim());
       setNumber("");
-      setNotice("Table added.");
-      setTables(await ownerApi.tables());
+      setNotice("Table added. Generate its code to print the card.");
+      await load();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function generate(table: TableRecord, regenerate: boolean) {
+    if (regenerate && !window.confirm(`Replace Table ${table.number}'s code? The printed card will stop working.`)) return;
+    setError(null);
+    try {
+      await tableCodeApi.createCode(table.id, regenerate);
+      setNotice(`Code ready for Table ${table.number}. Download and print the card.`);
+      await load();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  function download(table: TableRecord) {
+    const src = cards[table.id];
+    if (!src) return;
+    const link = document.createElement("a");
+    link.href = src;
+    link.download = `table-${table.number}-card.png`;
+    link.click();
+  }
+
+  async function downloadQr(table: TableRecord) {
+    if (!table.qr_token) return;
+    setError(null);
+    try {
+      const src = await qrCodePng(`${window.location.origin}/t/${table.qr_token}`);
+      const link = document.createElement("a");
+      link.href = src;
+      link.download = `table-${table.number}-qr.png`;
+      link.click();
+    } catch {
+      setError("Could not create the QR code image.");
     }
   }
 
@@ -60,104 +120,77 @@ export default function TablesPage() {
     setError(null);
     try {
       await ownerApi.updateTable(table.id, { is_active: !table.is_active });
-      setTables(await ownerApi.tables());
+      await load();
     } catch (err) {
       setError(errorMessage(err));
     }
-  }
-
-  async function regenerate() {
-    if (!window.confirm("Create a new QR code? The current one will stop working immediately.")) return;
-    setBusy(true);
-    setError(null);
-    try {
-      setQr(await ownerApi.regenerateQr());
-      setNotice("New QR code created. Print it and replace the old one on every table.");
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function printQr() {
-    const content = printRef.current?.innerHTML;
-    if (!content) return;
-    const win = window.open("", "_blank", "width=600,height=700");
-    if (!win) return;
-    win.document.write(`<html><head><title>Table QR</title></head><body style="font-family:sans-serif;text-align:center">${content}</body></html>`);
-    win.document.close();
-    win.focus();
-    win.print();
   }
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Tables and QR code</h1>
+    <div className="max-w-5xl space-y-6">
+      <h1 className="text-2xl font-semibold text-slate-900">Tables and table cards</h1>
       <ErrorBanner message={error} />
       <SuccessBanner message={notice} />
 
-      <StatusCard title="Shared QR code">
-        <p className="mb-3 text-sm text-slate-600">
-          Every table shows this same code. Customers enter their table number after scanning, and the server checks it.
-        </p>
-        <div ref={printRef} className="flex flex-col items-center gap-2 rounded-md border border-slate-200 bg-white p-4">
-          {qrImage && <img src={qrImage} alt="Restaurant QR code" className="h-64 w-64" />}
-          <p className="text-xs text-slate-500">Scan to view the menu</p>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button onClick={printQr} disabled={!qrImage}>Print QR code</Button>
-          <Button variant="danger" onClick={regenerate} disabled={busy}>Create a new QR code</Button>
-        </div>
-      </StatusCard>
-
-      <StatusCard title="Tables">
-        <form onSubmit={addTable} className="mb-4 flex flex-wrap items-end gap-3">
+      <StatusCard title="Add a table">
+        <form onSubmit={addTable} className="flex flex-wrap items-end gap-3">
           <Field label="Table number" hint="Up to 10 characters, for example 5 or A1">
             <TextInput value={number} onChange={(e) => setNumber(e.target.value)} maxLength={10} required />
           </Field>
           <Button type="submit" disabled={busy}>Add table</Button>
         </form>
-        {tables.length === 0 ? (
-          <p className="text-sm text-slate-600">No tables yet.</p>
-        ) : (
-          <ul className="divide-y divide-slate-200 text-sm">
-            {tables.map((table) => (
-              <li key={table.id} className="flex items-center justify-between py-2">
-                <span className={table.is_active ? "" : "text-slate-400 line-through"}>
+      </StatusCard>
+
+      <StatusCard title="Tables">
+        {!branding?.setup_done && (
+          <p className="mb-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+            Design the card first under Look and feel, then generate each table's code.
+          </p>
+        )}
+        {tables.length === 0 && <p className="text-sm text-slate-600">No tables yet.</p>}
+        <ul className="space-y-4">
+          {tables.map((table) => (
+            <li key={table.id} className="flex flex-wrap items-start gap-4 rounded-md border border-slate-200 p-3">
+              <div className="min-w-[10rem] flex-1 space-y-2 text-sm">
+                <div className={`font-medium ${table.is_active ? "" : "text-slate-400 line-through"}`}>
                   Table {table.number}
                   <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${table.occupied ? "bg-amber-100 text-amber-900" : "bg-green-100 text-green-900"}`}>
                     {table.occupied ? "Guests seated" : "Free"}
                   </span>
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    className="px-3 py-1 text-xs"
-                    disabled={table.occupied || busy}
-                    title={table.occupied ? "Guests are still seated" : "Confirm the table is cleaned"}
-                    onClick={async () => {
-                      setError(null);
-                      try {
-                        await ownerApi.markTableCleaned(table.id);
-                        setNotice(`Table ${table.number} marked as cleaned.`);
-                        setTables(await ownerApi.tables());
-                      } catch (err) {
-                        setError(errorMessage(err));
-                      }
-                    }}
-                  >
-                    Mark cleaned
-                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {!table.qr_token ? (
+                    <Button className="px-3 py-1 text-xs" onClick={() => generate(table, false)}>Generate code</Button>
+                  ) : (
+                    <>
+                      <Button variant="ghost" className="px-3 py-1 text-xs" onClick={() => download(table)} disabled={!cards[table.id]}>
+                        Download card
+                      </Button>
+                      <Button variant="ghost" className="px-3 py-1 text-xs" onClick={() => downloadQr(table)}>
+                        Download QR code
+                      </Button>
+                      <Button variant="ghost" className="px-3 py-1 text-xs" onClick={() => generate(table, true)}>
+                        Replace code
+                      </Button>
+                    </>
+                  )}
                   <Button variant="ghost" className="px-3 py-1 text-xs" onClick={() => toggleTable(table)}>
                     {table.is_active ? "Deactivate" : "Activate"}
                   </Button>
                 </div>
-              </li>
-            ))}
-          </ul>
-        )}
+              </div>
+              {cards[table.id] ? (
+                <img src={cards[table.id]} alt={`Card for table ${table.number}`} className="h-64 w-auto rounded border border-slate-200 shadow-sm" />
+              ) : (
+                <div className="flex h-64 w-44 items-center justify-center rounded border border-dashed border-slate-300 text-xs text-slate-500">
+                  {table.qr_token ? "Drawing card…" : "No card yet"}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
       </StatusCard>
+
     </div>
   );
 }

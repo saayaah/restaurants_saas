@@ -47,6 +47,8 @@ INSTALLED_APPS = [
     "apps.ordering",
     "channels",
     "apps.realtime",
+    "apps.billing",
+    "apps.commissions",
 ]
 
 MIDDLEWARE = [
@@ -137,7 +139,45 @@ if not DINING_IDENTITY_KEY:
 # Delivery backend. Production must set a real provider path (D-005).
 # Local development may use apps.accounts.delivery.ConsoleSender (DEBUG only).
 OTP_SENDER = os.environ.get("OTP_SENDER", "apps.accounts.delivery.DisabledSender")
+# Production: OTP_SENDER=apps.accounts.delivery.ProviderSender (email via Brevo; SMS via SMS_SENDER).
+SMS_SENDER = os.environ.get("SMS_SENDER", "apps.accounts.delivery.DisabledSender")
+EMAIL_API_KEY = os.environ.get("EMAIL_API_KEY", "")
+EMAIL_FROM = os.environ.get("EMAIL_FROM", "")
+EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Restaurant SaaS")
 
 # Live updates (D-006). Development uses the in-memory layer, which works within one server process.
 # Production must use a Postgres-based channel layer, to be chosen and verified before go-live.
 CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+
+# Platform commission (Phase 7). Demo values: replace before go-live.
+COMMISSION_PER_ORDER_PAISE = 100                     # ₹1 per completed order
+COMMISSION_UPI_ID = os.environ.get("COMMISSION_UPI_ID", "demo-platform@upi")
+COMMISSION_PAYEE_NAME = os.environ.get("COMMISSION_PAYEE_NAME", "Restaurant Platform (Demo)")
+COMMISSION_GRACE_DAYS = 3                             # due date = statement date + 3 days
+
+# Platform commission payment (Phase 7). The restaurant pays by UPI QR to this account, outside the
+# software. The software never receives money. Set these in .env; they appear on the payment QR code.
+PLATFORM_UPI_ID = os.environ.get("PLATFORM_UPI_ID", "")
+PLATFORM_UPI_NAME = os.environ.get("PLATFORM_UPI_NAME", "")
+COMMISSION_PAISE_PER_ORDER = 100   # D-016: ₹1 per completed order
+PAYMENT_GRACE_DAYS = 3             # counted from the statement date
+
+# Login protection (Phase 8). The cache lives in the database, so no Redis is needed.
+# Run `python manage.py createcachetable` once.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "rs_cache",
+    }
+}
+LOGIN_MAX_FAILURES_PER_PHONE = 5
+LOGIN_MAX_FAILURES_PER_IP = 30
+LOGIN_LOCK_SECONDS = 15 * 60
+
+# Hardening that is safe in development too. Production-only settings are set in Phase 9.
+SECURE_REFERRER_POLICY = "same-origin"
+SESSION_COOKIE_HTTPONLY = True
+
+# Registration codes (client requirement). Email code is always required.
+# Turn this on (REGISTRATION_PHONE_CODE_REQUIRED=true in .env) only once an SMS provider is connected.
+REGISTRATION_PHONE_CODE_REQUIRED = os.environ.get("REGISTRATION_PHONE_CODE_REQUIRED", "false").lower() == "true"

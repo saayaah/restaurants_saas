@@ -26,3 +26,19 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+
+
+class StoredImage(models.Model):
+    """A logo, background or dish photo. Stored in the database, resized and re-saved (metadata removed)."""
+
+    class Kind(models.TextChoices):
+        LOGO = "LOGO", "Logo"
+        BACKGROUND = "BACKGROUND", "Background"
+        ITEM = "ITEM", "Dish photo"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    restaurant = models.ForeignKey("restaurants.Restaurant", on_delete=models.PROTECT, related_name="images")
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    content_type = models.CharField(max_length=40)
+    data = models.BinaryField()
+    created_at = models.DateTimeField(auto_now_add=True)

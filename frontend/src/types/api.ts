@@ -135,6 +135,7 @@ export interface TableRecord {
   is_active: boolean;
   occupied: boolean;
   cleaned_at: string | null;
+  qr_token: string | null;
 }
 
 export interface QRInfo {
@@ -174,8 +175,28 @@ export interface PublicCategory {
   items: PublicItem[];
 }
 
+export interface PublicBranding {
+  logo_url?: string | null;
+  background_image_url?: string | null;
+  frame_background: string;
+  frame_text: string;
+  header_text: string;
+  footer_text: string;
+  platform_footer: string;
+  template: "CLASSIC" | "MODERN";
+  dark_mode: "LIGHT" | "DARK" | "SYSTEM";
+  price_style: "FULL" | "SHORT";
+  primary: string;
+  primary_text: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  background: string;
+}
+
 export interface PublicMenu {
   restaurant: {
+    branding: PublicBranding;
     name: string;
     description: string;
     enabled_modes: string[];
@@ -225,6 +246,9 @@ export interface SessionView {
   running_total: string;
   orders: SessionOrder[];
   restored?: boolean;
+  bill_request_enabled: boolean;
+  bill_request_status: "PENDING" | "PROCESSING" | null;
+  bill: BillView | null;
 }
 
 export interface OwnerSessionSummary {
@@ -235,4 +259,20 @@ export interface OwnerSessionSummary {
   expires_at: string;
   order_count: number;
   running_total: string;
+}
+
+export interface BillPayment {
+  amount: string;
+  method: "CASH" | "CARD" | "UPI_COUNTER";
+  recorded_at: string;
+}
+
+export interface BillView {
+  id: string;
+  status: "ISSUED" | "PAID" | "VOID";
+  total: string;
+  paid: string;
+  balance: string;
+  issued_at: string;
+  payments: BillPayment[];
 }

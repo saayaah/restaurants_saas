@@ -13,6 +13,8 @@ from .models import Restaurant, RestaurantMembership, RestaurantStatusHistory, S
 from .permissions import IsPlatformAdmin, IsRestaurantOwner
 from .base import OwnerAPIView
 from .serializers import (
+    StaffPasswordSerializer,
+    StaffStatusSerializer,
     ProfileSerializer,
     ReconsiderationSerializer,
     SettingsSerializer,
@@ -26,6 +28,7 @@ ACTION_TO_STATUS = {
     "reject": Restaurant.Status.REJECTED,
     "suspend": Restaurant.Status.SUSPENDED,
     "reactivate": Restaurant.Status.ACTIVE,
+    "restrict": Restaurant.Status.RESTRICTED,   # Phase 7: manual restriction for unpaid commission
 }
 
 
@@ -132,6 +135,7 @@ class StaffView(ServiceAwareAPIView):
             [
                 {
                     "id": str(m.user_id),
+                    "name": m.user.full_name,
                     "phone": mask_phone(m.user.phone),
                     "is_active": m.is_active,
                     "phone_verified": m.user.phone_verified_at is not None,
@@ -145,10 +149,30 @@ class StaffView(ServiceAwareAPIView):
         data.is_valid(raise_exception=True)
         user = services.create_staff_account(
             restaurant=request.membership.restaurant,
+            name=data.validated_data["name"],
             phone=data.validated_data["phone"],
+            password=data.validated_data["password"],
             actor=request.user,
         )
-        return Response({"id": str(user.id), "status": "VERIFICATION_REQUIRED"}, status=201)
+        return Response({"id": str(user.id), "status": "ACTIVE"}, status=201)
+
+
+class StaffStatusView(OwnerAPIView):
+    def post(self, request, pk):
+        data = StaffStatusSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        services.set_staff_active(restaurant=self.restaurant, user_id=pk,
+                                  is_active=data.validated_data["is_active"], actor=request.user)
+        return Response({"id": str(pk), "is_active": data.validated_data["is_active"]})
+
+
+class StaffPasswordView(OwnerAPIView):
+    def post(self, request, pk):
+        data = StaffPasswordSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        services.reset_staff_password(restaurant=self.restaurant, user_id=pk,
+                                      password=data.validated_data["password"], actor=request.user)
+        return Response({"id": str(pk), "status": "PASSWORD_RESET"})
 
 
 class SupportRequestView(ServiceAwareAPIView):
@@ -322,3 +346,23 @@ class AdminSupportDecisionView(ServiceAwareAPIView):
             to_status=data.validated_data.get("to_status"),
         )
         return Response({"id": str(support.id), "decision": support.decision, "status": support.status})
+
+
+
+class RestaurantBrandingView(OwnerAPIView):
+    """Look and feel for the guest pages. Available to the owner in any status, so setup can start early."""
+
+    def get(self, request):
+        from . import branding as brand
+
+        return Response(brand.merged(self.restaurant.branding))
+
+    def patch(self, request):
+        from . import branding as brand
+
+        allowed = set(brand.DEFAULTS.keys())
+        changes = {k: v for k, v in request.data.items() if k in allowed}
+        if "setup_done" in changes:
+            changes["setup_done"] = bool(changes["setup_done"])
+        restaurant = services.update_branding(restaurant=self.restaurant, actor=request.user, changes=changes)
+        return Response(brand.merged(restaurant.branding))

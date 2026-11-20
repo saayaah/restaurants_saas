@@ -5,12 +5,7 @@ import { ownerApi } from "../../services/owner";
 import { errorMessage } from "../../services/errors";
 import type { RestaurantSettings } from "../../types/api";
 
-const MODES: { value: string; label: string; note?: string }[] = [
-  { value: "dine_in", label: "Dine-in (table service)" },
-  { value: "self_service", label: "Self-service" },
-  { value: "delivery", label: "Delivery", note: "The delivery address form is built in a later phase." },
-];
-
+/** Restaurant details and ordering options. Only dine-in is offered for now. */
 export default function SettingsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -52,7 +47,7 @@ export default function SettingsPage() {
     setNotice(null);
     try {
       const updated = await ownerApi.updateSettings({
-        enabled_modes: settings.enabled_modes,
+        enabled_modes: ["dine_in"],
         accepts_orders: settings.accepts_orders,
         bill_request_enabled: settings.bill_request_enabled,
       });
@@ -63,14 +58,6 @@ export default function SettingsPage() {
     } finally {
       setBusy(false);
     }
-  }
-
-  function toggleMode(mode: string) {
-    if (!settings) return;
-    const modes = settings.enabled_modes.includes(mode)
-      ? settings.enabled_modes.filter((m) => m !== mode)
-      : [...settings.enabled_modes, mode];
-    setSettings({ ...settings, enabled_modes: modes });
   }
 
   return (
@@ -94,23 +81,9 @@ export default function SettingsPage() {
       {settings && (
         <StatusCard title="Ordering">
           <form onSubmit={saveSettings} className="space-y-5">
-            <fieldset className="space-y-2">
-              <legend className="mb-2 text-sm font-medium text-slate-700">Ordering modes you offer</legend>
-              {MODES.map((mode) => (
-                <label key={mode.value} className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={settings.enabled_modes.includes(mode.value)}
-                    onChange={() => toggleMode(mode.value)}
-                  />
-                  <span>
-                    {mode.label}
-                    {mode.note && <span className="block text-xs text-slate-500">{mode.note}</span>}
-                  </span>
-                </label>
-              ))}
-            </fieldset>
+            <p className="text-sm text-slate-700">
+              Guests order at their table: each table has its own QR code, so they never type a table number.
+            </p>
 
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -118,7 +91,7 @@ export default function SettingsPage() {
                 checked={settings.bill_request_enabled}
                 onChange={(e) => setSettings({ ...settings, bill_request_enabled: e.target.checked })}
               />
-              Let customers press Request Bill (D-015)
+              Let customers press Request Bill
             </label>
 
             <label className="flex items-center gap-2 text-sm">

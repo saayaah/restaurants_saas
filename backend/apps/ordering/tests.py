@@ -69,7 +69,7 @@ class OrderPricingAndRulesTests(APITestCase):
 
     def test_mode_must_match_the_session(self):
         response = self.post_order(mode="self_service")
-        self.assertEqual(response.json()["error"]["code"], "MODE_MISMATCH")
+        self.assertEqual(response.json()["error"]["code"], "MODE_NOT_AVAILABLE")
 
     def test_orders_belong_to_the_session_and_display_numbers_increase(self):
         self.post_order(key="a")

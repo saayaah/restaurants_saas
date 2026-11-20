@@ -58,6 +58,7 @@ def _item(i):
         "name": i.name,
         "description": i.description,
         "price": paise_to_rupees(i.price_paise),
+        "image_url": f"/api/v1/public/images/{i.image_id}/" if i.image_id else None,
         "is_available": i.is_available,
         "is_active": i.is_active,
         "sort_order": i.sort_order,
@@ -309,8 +310,11 @@ class PublicMenuView(ServiceAwareAPIView):
             if visible_items:
                 categories.append({"id": str(category.id), "name": category.name, "items": visible_items})
 
+        from apps.restaurants import branding as brand
+
         return Response({
             "restaurant": {
+                "branding": brand.public_view(restaurant.branding),
                 "name": restaurant.name,
                 "description": restaurant.description,
                 "enabled_modes": restaurant.enabled_modes,

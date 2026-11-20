@@ -55,9 +55,17 @@ def _order_payload(order):
 
 
 def session_payload(session):
+    from apps.billing import services as billing  # local import avoids a circular import
+    from apps.billing.models import Bill, BillRequest
+
     orders = list(session.orders.order_by("created_at").prefetch_related("items__modifiers"))
     total = sum(o.total_paise for o in orders)
+    bill = Bill.objects.filter(session=session).exclude(status="VOID").order_by("-issued_at").first()
+    open_request = BillRequest.objects.filter(session=session, status__in=["PENDING", "PROCESSING"]).first()
     return {
+        "bill_request_enabled": session.restaurant.bill_request_enabled,
+        "bill_request_status": open_request.status if open_request else None,
+        "bill": billing.bill_payload(bill) if bill else None,
         "mode": "dine_in" if session.table_id else "self_service",
         "table_number": session.table.number if session.table_id else None,
         "expires_at": session.expires_at,
@@ -80,7 +88,8 @@ class SessionCheckView(PublicAPIView):
         data.is_valid(raise_exception=True)
         values = data.validated_data
         attempt = checks.start_check(
-            restaurant=restaurant, phone=values["phone"], mode=values["mode"], table_number=values["table_number"]
+            restaurant=restaurant, phone=values["phone"], mode=values["mode"],
+            table_number=values["table_number"], table_token=values["table_token"],
         )
         return Response(
             {"check_id": str(attempt.id), "expires_in": 300, "resend_in": 60, "max_sends": checks.MAX_SENDS},
@@ -143,3 +152,16 @@ class SessionOrdersView(PublicAPIView):
         body = _order_payload(order)
         body["created"] = created
         return Response(body, status=201 if created else 200)
+
+
+class BillRequestView(PublicAPIView):
+    """Request Bill button (D-015). Only offered when the restaurant has turned it on."""
+
+    def post(self, request, token):
+        from apps.billing import services as billing
+
+        restaurant = _restaurant_for(token)
+        _check_origin(request, restaurant)
+        billing.request_bill(restaurant=restaurant, raw_cookie=raw_cookie(request, restaurant))
+        session = services.session_from_cookie(restaurant=restaurant, raw=raw_cookie(request, restaurant))
+        return Response(session_payload(session), status=201)

@@ -57,3 +57,29 @@ def regenerate_qr(*, restaurant, actor):
             after={"qr_id": str(qr.id)},
         )
     return qr
+
+
+def ensure_table_token(*, table, actor=None, regenerate=False):
+    """Give a table its own code. Regenerating replaces the old code at once."""
+    from django.db import transaction as tx
+
+    with tx.atomic():
+        locked = Table.objects.select_for_update().get(pk=table.pk)
+        if locked.qr_token and not regenerate:
+            return locked
+        old = locked.qr_token
+        locked.qr_token = secrets.token_urlsafe(24)
+        locked.save(update_fields=["qr_token", "updated_at"])
+        audit.record(action="TABLE_QR_REGENERATED" if old else "TABLE_QR_CREATED", entity_type="table",
+                     entity_id=locked.id, actor=actor, restaurant_id=locked.restaurant_id)
+    return locked
+
+
+def resolve_table_token(token, restaurant=None):
+    """The active table for a table code, or None. A code from another restaurant never matches."""
+    if not token:
+        return None
+    qs = Table.objects.select_related("restaurant").filter(qr_token=token, is_active=True)
+    if restaurant is not None:
+        qs = qs.filter(restaurant=restaurant)
+    return qs.first()
